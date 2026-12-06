@@ -21,7 +21,7 @@ EOF
 }
 @media (min-width: 851px) {
     #world {
-        min-width: calc(${_cgi_width}px + 314px);
+        min-width: calc(${_cgi_width}px + 320px);
     }
 }
 </style>
