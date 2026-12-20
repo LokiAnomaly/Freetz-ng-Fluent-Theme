@@ -1,173 +1,98 @@
 # Freetz-NG Fluent Theme
-## Installation and Maintenance
 
-This guide covers integrating the Fluent-inspired skin into a Freetz-NG source tree, building it, and enabling it in the WebIF.
+A Fluent-inspired skin for the Freetz-NG web interface: left sidebar,
+card surfaces, light/dark via `prefers-color-scheme`, and an off-canvas
+drawer on small screens.
 
-### 1. Repository layout
+![Desktop, dark mode](screenshots/desktop-dark-status.png)
 
-The theme uses two files in the Freetz-NG source tree:
+![Mobile, drawer open](screenshots/mobile-drawer-status.png)
 
-```text
-make/pkgs/mod/files/root/
-├── usr/share/skin/fluent/
-│   └── skin.sh
-└── usr/share/style/fluent/
-    └── base.css
+More screenshots: [narrow light status](screenshots/narrow-light-status.png),
+[narrow light mod info](screenshots/narrow-light-mod-info.png),
+[drawer on FOS UI-Modules](screenshots/mobile-drawer-fos-ui-modules.png).
+
+## Install
+
+This repository is an overlay for a Freetz-NG source tree. It does not
+build firmware by itself.
+
+1. Copy the theme files into your Freetz-NG checkout:
+
+   ```bash
+   cp -r make/pkgs/mod/files/root/usr/share/skin/fluent  <freetz-ng>/make/pkgs/mod/files/root/usr/share/skin/
+   cp -r make/pkgs/mod/files/root/usr/share/style/fluent <freetz-ng>/make/pkgs/mod/files/root/usr/share/style/
+   ```
+
+2. From the Freetz-NG repository root, register the skin:
+
+   ```bash
+   cp scripts/add-fluent-skin-config.sh .
+   ./add-fluent-skin-config.sh --dry-run   # preview first (optional)
+   ./add-fluent-skin-config.sh
+   ```
+
+   The script patches `make/pkgs/mod/mod.mk` (packaging exclusion) and
+   `config/ui/freetz.in` (the `FREETZ_SKIN_fluent` Kconfig option and
+   the "at least one skin" warning). It is idempotent and keeps `.bak`
+   backups. It does **not** copy the theme files -- step 1 is separate.
+
+3. Enable it and build:
+
+   ```bash
+   make menuconfig   # Web Interface -> Freetz skins -> fluent
+   make
+   ```
+
+4. After flashing, open the WebIF (port 81), pick `fluent` as the skin,
+   and reload.
+
+## Layout and breakpoints
+
+| Viewport        | Layout                                        |
+| --------------- | --------------------------------------------- |
+| > 1100px        | 248px sidebar, 24px gap/padding              |
+| 851-1100px      | 216px sidebar, 16px gap/padding              |
+| <= 850px        | Fluid; sidebar becomes an off-canvas drawer   |
+
+`skin.sh` reserves `sidebar + gap + horizontal padding` (264px or 320px)
+so CGI content keeps its requested `_cgi_width` on wide screens. The
+stylesheet caps the page at 1600px.
+
+## Repository layout
+
+```
+make/pkgs/mod/files/root/usr/share/
+    skin/fluent/skin.sh     markup + page frame (sourced by CGIs)
+    style/fluent/base.css   all styling (design tokens, components)
+scripts/add-fluent-skin-config.sh   patches a Freetz-NG tree
+tests/test_installer.py             installer regression tests
+screenshots/                        captures from a real build
 ```
 
-The theme configuration is automated by a script located in the root of the Freetz-NG repository:
+The `make/pkgs/...` path mirrors the Freetz-NG tree on purpose, so the
+copy in step 1 cannot drift from where the build expects the files.
 
-```text
-add-fluent-skin-config.sh
-```
+## Troubleshooting
 
-### 2. Install the theme files
+- **Script fails on a fresh tree:** it anchors on the `phoenix` skin
+  entry. If your Freetz-NG checkout has no `phoenix` entry, the script
+  aborts without writing anything; add the entries by hand or track
+  upstream. Run with `--dry-run` first to see the intended patch.
+- **Theme files missing from the image:** check that `fluent` is enabled
+  in `menuconfig` and that the `mod.mk` exclusion was added.
+- **Old look after flashing:** clear the browser cache; the skin is a
+  plain stylesheet loaded from `/style/fluent/base.css`.
 
-Copy the latest theme files into the corresponding source directories:
+## Development
 
 ```bash
-mkdir -p make/pkgs/mod/files/root/usr/share/skin/fluent
-mkdir -p make/pkgs/mod/files/root/usr/share/style/fluent
+python3 -m unittest discover -s tests -v   # needs bash + python3
 ```
 
-Copy:
+## Credits and license
 
-- `skin.sh` → `make/pkgs/mod/files/root/usr/share/skin/fluent/skin.sh`
-- `base.css` → `make/pkgs/mod/files/root/usr/share/style/fluent/base.css`
-
-Make sure the files are the latest versions from the theme repository.
-
-### 3. Apply the configuration changes
-
-The repository includes:
-
-```textmin-width: calc(${_cgi_width}px + 314px);
-add-fluent-skin-config.sh
-```
-
-Run it from the Freetz-NG repository root:
-
-```bash
-chmod +x add-fluent-skin-config.sh
-./add-fluent-skin-config.sh
-```
-
-The script automatically updates two files:
-
-**`make/pkgs/mod/mod.mk`**
-- Adds the Fluent skin packaging exclusion rule.
-- Ensures Fluent assets are excluded when the skin is not enabled.
-
-**`config/ui/freetz.in`**
-- Adds the `FREETZ_SKIN_fluent` Kconfig option.
-- Adds Fluent to the condition that checks whether at least one skin is selected.
-
-The script is designed to be idempotent: existing entries are detected rather than duplicated. It also creates `.bak` backups before modifying files.
-
-Check the output for errors and verify the resulting entries:
-
-```bash
-grep -n 'FREETZ_SKIN_fluent' \
-    make/pkgs/mod/mod.mk \
-    config/ui/freetz.in
-```
-
-### 4. Configure the build
-
-Open the configuration menu:
-
-```bash
-make menuconfig
-```
-
-Navigate to:
-
-```text
-Web Interface
-  └── Freetz skins
-       └── fluent
-```
-
-Enable `fluent`.
-
-You can leave other skins enabled or disable them to reduce image size. The Fluent skin is packaged when `FREETZ_SKIN_fluent` is enabled.
-
-### 5. Build Freetz-NG
-
-Build the firmware as usual:
-
-```bash
-make
-```
-
-After the build, verify that the generated filesystem contains:
-
-```text
-usr/share/skin/fluent/skin.sh
-usr/share/style/fluent/base.css
-```
-
-If either file is missing, check the Kconfig selection and packaging rules.
-
-### 6. Enable Fluent in the WebIF
-
-After flashing the firmware and opening the Freetz WebIF on port 81:
-
-1. Open the WebIF configuration.
-2. Find the skin selection.
-3. Select `fluent`.
-4. Save the settings and reload the interface.
-
-The skin selector is populated dynamically from the installed skin directories.
-
-The Fluent theme supports both light and dark appearances through the browser's `prefers-color-scheme` setting.
-
-### 7. Layout and responsive behavior
-
-The layout consists of:
-
-- A fixed-width left sidebar on desktop.
-- A flexible main content area.
-- A compact header with a navigation toggle.
-- An off-canvas navigation drawer on smaller screens.
-- Responsive tables and content sections.
-
-The desktop minimum-width calculation in `skin.sh` is:
-
-```css
-min-width: calc(${_cgi_width}px + 320px);
-```
-
-The additional 320 pixels account for the sidebar, spacing and horizontal container padding:
-
-- Sidebar: 248px
-- Gap: 24px
-- Horizontal padding: 48px
-
-This preserves the requested CGI content width without allowing the sidebar to compress the main content.
-
-Below 851px, the layout becomes fluid and the sidebar switches to a drawer.
-
-### 8. Maintenance
-
-When updating the theme:
-
-- Replace `skin.sh` and `base.css` with the latest versions.
-- Keep `add-fluent-skin-config.sh` in the Freetz-NG repository root.
-- Run the configuration script again if necessary; existing entries will be detected.
-- Rebuild the firmware.
-- Verify both theme files in the generated filesystem.
-
-Do not manually duplicate the Fluent entries in `mod.mk` or `freetz.in` when the script has already applied them.
-
-### 9. Source and licensing
-
-Theme repository:
-
-https://github.com/LokiAnomaly/Freetz-ng-Fluent-Theme
-
-The visual design is inspired by the OpenWrt LuCI Fluent theme:
-
-https://github.com/LazuliKao/luci-theme-fluent
-
-Preserve applicable upstream license and attribution notices when adapting upstream code or assets.
+Visual design inspired by the OpenWrt LuCI Fluent theme
+(<https://github.com/LazuliKao/luci-theme-fluent>). Licensed under
+Apache-2.0; see [LICENSE](LICENSE). Keep upstream attribution notices
+when adapting code or assets.
